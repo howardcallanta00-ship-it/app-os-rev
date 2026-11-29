@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="Beginner-friendly reviewer for Applied Operating System, Modules 1 to 6.">
+  <title>OS Reviewer · Applied Operating System</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='700' font-size='26' fill='white' text-anchor='middle'%3EOS%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <a class="brand" href="#/">
+      <span class="brand-mark">OS</span>
+      <span class="brand-text">OS Reviewer</span>
+    </a>
+    <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark theme">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" fill="currentColor"/></svg>
+    </button>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" id="sidebar" aria-label="Main">
+      <div class="nav-group">
+        <a href="#/" data-nav="home">Home &amp; study plan</a>
+      </div>
+      <div class="nav-label">Learn (start here)</div>
+      <div class="nav-group" id="navModules"></div>
+      <div class="nav-label">Solve problems</div>
+      <div class="nav-group">
+        <a href="#/solve/cpu" data-nav="solve/cpu">CPU scheduling</a>
+        <a href="#/solve/mem" data-nav="solve/mem">Memory partitions</a>
+        <a href="#/solve/paging" data-nav="solve/paging">Paging &amp; segmentation</a>
+        <a href="#/solve/page" data-nav="solve/page">Page replacement</a>
+        <a href="#/solve/disk" data-nav="solve/disk">Disk scheduling</a>
+      </div>
+      <div class="nav-label">Practice</div>
+      <div class="nav-group">
+        <a href="#/flash" data-nav="flash">Flashcards</a>
+        <a href="#/quiz" data-nav="quiz">Quiz</a>
+        <a href="#/mock" data-nav="mock">Mock exam</a>
+        <a href="#/mistakes" data-nav="mistakes">My mistakes</a>
+      </div>
+    </nav>
+    <div class="scrim" id="scrim"></div>
+    <main id="main" tabindex="-1"></main>
+  </div>
+
+  <nav class="tabbar" aria-label="Quick">
+    <a href="#/" data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+    <a href="#/learn" data-tab="learn"><svg viewBox="0 0 24 24"><path d="M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4zM20 4h-5a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h6z"/></svg><span>Learn</span></a>
+    <a href="#/solve" data-tab="solve"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h5"/></svg><span>Solve</span></a>
+    <a href="#/practice" data-tab="practice"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8M20 12v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h11"/></svg><span>Practice</span></a>
+  </nav>
+
+  <script src="js/content.js"></script>
+  <script src="js/questions.js"></script>
+  <script src="js/solvers.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
