@@ -49,19 +49,77 @@
   };
 
   /* ---------------- theme (circle reveal where supported) ---------------- */
-  const applyTheme = (t) => { document.documentElement.dataset.theme = t; S.theme = t; store.save(); };
-  applyTheme(S.theme || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
-  $('#themeBtn').onclick = () => {
-    const next = S.theme === 'dark' ? 'light' : 'dark';
-    if (!document.startViewTransition || FX.reduce()) return applyTheme(next);
-    const r = $('#themeBtn').getBoundingClientRect();
+  /* Each scheme: id, name, tone, best-for text, swatch colours [bg, surface, text, accent]. */
+  const THEMES = [
+    { id: 'system', name: 'Match my device', tone: null, group: 'Automatic', d: 'Bright by day, Midnight at night, following your phone or laptop setting.', sw: ['#f4f6fc', '#12142a', '#1b1e3a', '#3d5afe'] },
+    { id: 'paper', name: 'Paper', tone: 'light', group: 'Light, for daytime', rec: true, d: 'Soft warm grey with charcoal text. Less glare than pure white for long reading.', sw: ['#eceae4', '#f6f5f1', '#2b2a33', '#2f5bd3'] },
+    { id: 'sage', name: 'Sage', tone: 'light', group: 'Light, for daytime', d: 'Calm green-grey with a teal accent. Easy on the eyes and still fresh.', sw: ['#e5ece7', '#f2f6f3', '#1f2d27', '#19796a'] },
+    { id: 'sepia', name: 'Sepia', tone: 'light', group: 'Light, for daytime', d: 'Warm, book-like tones with less blue light. Good for evenings with lights on.', sw: ['#efe4cc', '#f7eedb', '#3a2e21', '#b4531b'] },
+    { id: 'light', name: 'Bright', tone: 'light', group: 'Light, for daytime', d: 'Crisp and high contrast. Best in very bright rooms or outdoors.', sw: ['#f4f6fc', '#ffffff', '#1b1e3a', '#3d5afe'] },
+    { id: 'dusk', name: 'Dusk', tone: 'dark', group: 'Dark, for night', rec: true, d: 'Warm dark plum with off-white text and an amber accent. Gentle at night without feeling dull.', sw: ['#1e1b22', '#27232c', '#e6dfd6', '#e8a75d'] },
+    { id: 'frost', name: 'Frost', tone: 'dark', group: 'Dark, for night', d: 'Cool blue-grey with medium contrast. Not as dark as Midnight, so text stays sharp.', sw: ['#2b303b', '#323844', '#e5e9f0', '#88c0d0'] },
+    { id: 'dark', name: 'Midnight', tone: 'dark', group: 'Dark, for night', d: 'Deep navy with bright colours. Best in a dark room.', sw: ['#12142a', '#1a1d38', '#e8eaf7', '#7c8cff'] }
+  ];
+  const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const resolve = (id) => (id === 'system' ? (mq && mq.matches ? 'dark' : 'light') : id);
+  const applyTheme = (id) => {
+    const real = resolve(id); const t = THEMES.find((x) => x.id === real) || THEMES[1];
+    document.documentElement.dataset.theme = real;
+    document.documentElement.dataset.tone = t.tone;
+    const meta = $('meta[name="theme-color"]'); if (meta) meta.content = t.sw[0];
+    S.theme = id; store.save();
+  };
+  applyTheme(S.theme || 'system');
+  if (mq && mq.addEventListener) mq.addEventListener('change', () => { if (S.theme === 'system') applyTheme('system'); });
+
+  const pop = document.createElement('div');
+  pop.className = 'theme-pop'; pop.id = 'themePop'; pop.hidden = true;
+  pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Colour scheme');
+  document.body.appendChild(pop);
+  const drawPop = () => {
+    let last = '';
+    pop.innerHTML = `<h2>Colour scheme</h2><p class="sub">Pick what feels comfortable for long study sessions.</p><div role="radiogroup" aria-label="Colour scheme">` +
+      THEMES.map((t) => {
+        const head = t.group !== last ? `<div class="theme-group">${t.group}</div>` : ''; last = t.group;
+        const [bg, card, txt, acc] = t.sw;
+        const sw = t.id === 'system'
+          ? `<span class="sw" style="background:linear-gradient(135deg,${bg} 50%,${card} 50%)"><i class="s-acc" style="background:${acc}"></i></span>`
+          : `<span class="sw" style="background:${bg}"><i class="s-card" style="background:${card}"></i><i class="s-line" style="background:${txt}"></i><i class="s-line2" style="background:${txt}"></i><i class="s-acc" style="background:${acc}"></i></span>`;
+        return `${head}<button type="button" class="theme-opt" role="radio" aria-checked="${S.theme === t.id}" data-theme-id="${t.id}">${sw}<span><b>${t.name}${t.rec ? '<span class="rec">Recommended</span>' : ''}</b><span class="d">${t.d}</span></span></button>`;
+      }).join('') +
+      '</div><p class="theme-tip">Tip: for long sessions, use Paper or Sage in the daytime and Dusk at night, and lower your screen brightness to match the room.</p>';
+  };
+  const openPop = (o) => {
+    if (o) { drawPop(); pop.hidden = false; const cur = $('[aria-checked="true"]', pop) || $('.theme-opt', pop); cur.focus(); } else pop.hidden = true;
+    $('#themeBtn').setAttribute('aria-expanded', o);
+  };
+  const switchTheme = (id, from) => {
+    if (id === S.theme) return;
+    if (!document.startViewTransition || FX.reduce()) { applyTheme(id); drawPop(); return; }
+    const r = (from || $('#themeBtn')).getBoundingClientRect();
     const x = r.left + r.width / 2; const y = r.top + r.height / 2;
     const end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    const vt = document.startViewTransition(() => applyTheme(next));
+    const vt = document.startViewTransition(() => { applyTheme(id); drawPop(); });
     vt.ready.then(() => {
-      document.documentElement.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] }, { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)', pseudoElement: '::view-transition-new(root)' });
+      document.documentElement.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] }, { duration: 560, easing: 'cubic-bezier(.2,.8,.2,1)', pseudoElement: '::view-transition-new(root)' });
     });
   };
+  $('#themeBtn').setAttribute('aria-haspopup', 'dialog');
+  $('#themeBtn').setAttribute('aria-expanded', 'false');
+  $('#themeBtn').setAttribute('aria-label', 'Choose colour scheme');
+  $('#themeBtn').onclick = (e) => { e.stopPropagation(); openPop(pop.hidden); };
+  pop.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const b = e.target.closest('[data-theme-id]'); if (!b) return;
+    switchTheme(b.dataset.themeId, b.querySelector('.sw'));
+    setTimeout(() => { const nb = $(`[data-theme-id="${b.dataset.themeId}"]`, pop); if (nb) nb.focus(); }, 30);
+  });
+  pop.addEventListener('keydown', (e) => {
+    const opts = $$('.theme-opt', pop); const i = opts.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); opts[(i + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length].focus(); }
+  });
+  document.addEventListener('click', () => { if (!pop.hidden) openPop(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { openPop(false); $('#themeBtn').focus(); } });
 
   /* ---------------- button ripple ---------------- */
   document.addEventListener('pointerdown', (e) => {
