@@ -361,6 +361,7 @@ ${trap('<p>The module\'s formula box has the two "Average" labels mixed up. It s
         {
           id: 'howto', h: 'How to solve any CPU-scheduling problem (step by step)',
           html: `
+${demo('symbols:cpu')}
 <ol class="steps">
 <li><b>Copy the table</b> (process, arrival, burst, priority if given) and add empty columns: Start, Completion, TAT, WT.</li>
 <li><b>Start a timeline at t = 0.</b> Ask: <i>"Who has arrived by now?"</i> Only those can be picked.</li>
@@ -522,6 +523,7 @@ ${tbl(['Method', 'Rule'], [
             ['<b>Best-fit</b>', 'Search <b>all</b> free partitions and give the job the <b>smallest one that still fits</b> (closest fit).']
           ])}
 ${trap('<p><b>Strict FCFS</b>: if the job at the front of the queue cannot fit anywhere, it waits, and <b>every job behind it must also wait</b>, even if a smaller later job would fit. In the module, Job 4 (2K) waits behind Job 3 even though Partition 3 is free.</p>')}
+${demo('symbols:mem')}
 <h3>Fragmentation: wasted memory</h3>
 ${tbl(['Type', 'Meaning', 'How to compute (fixed partitions)'], [
             ['<b>Internal fragmentation (IF)</b>', 'Waste <b>inside</b> a partition: the partition is bigger than the process in it.', 'Sum of (partition size − job size) for every <b>occupied</b> partition'],
@@ -578,6 +580,7 @@ ${fix('<p>The module labels the second table "best-fit". With these jobs, best-f
 </ul>
 ${an('<p>A book (process) is cut into equal pages and stored on any free shelf slots (frames) in a library. The <b>page table</b> is the index card saying "page 0 is in slot 5, page 1 is in slot 6…".</p>')}
 <h3>Translating an address</h3>
+${demo('symbols:paging')}
 <p>Every CPU address is a <b>logical address</b> made of two parts:</p>
 <p><span class="addr"><span class="p">page number p</span><span class="d">offset d</span></span></p>
 <ul>
@@ -693,6 +696,7 @@ ${trap('<p>"Lazy swapper" = <b>pager</b> (it swaps pages, not whole processes). 
           id: 'algos', h: 'FIFO, Optimal and LRU, with the module\'s examples',
           html: `
 <p>A good algorithm has a <b>low page-fault rate</b>. To compare them, we run each one on a <b>reference string</b> (the list of pages a program asks for, in order) and count the faults.</p>
+${demo('symbols:page')}
 <h3>How to solve on paper</h3>
 <ol class="steps">
 <li>Write the reference string across the top. Under it, draw one row per frame.</li>
@@ -846,6 +850,7 @@ ${an('<p><b>Contiguous</b> = a row of reserved seats. <b>Linked</b> = a treasure
 <li>For each move, subtract: <b>|to − from|</b>.</li>
 <li>Add all the moves. That is the THM.</li></ol>
 <p>Shortcut for a sweep in one direction: the distance is just (last track − first track), you don't need to add every small step.</p></div>
+${demo('symbols:disk')}
 <p>Module example: tracks <b>0–199</b>, head at <b>53</b>, queue <b>98, 183, 37, 122, 14, 124, 65, 67</b>.</p>
 <h3>1. FCFS</h3>
 <p>Serve requests in the order they arrived. Simple, but the head jumps back and forth.</p>

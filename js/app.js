@@ -210,7 +210,7 @@
         if (a === 'next') show(k === null ? 0 : Math.min(n - 1, k + 1));
       });
       range.oninput = () => { stop(); show(+range.value); };
-      show(null);
+      show(cfg.start === undefined ? null : cfg.start);
     });
   };
 
@@ -225,6 +225,186 @@
     const ticks = pts.map((t, i) => `<span style="--i:${i};left:${((t - start) / span) * 100}%">${t}</span>`).join('');
     return `<div class="gantt-wrap"><div style="min-width:${minW}px"><div class="gantt">${bars}</div><div class="gantt-ticks">${ticks}</div></div></div>`;
   };
+  /* ================= Symbol keys: what every letter means ================= */
+  const SYMBOLS = {
+    cpu: [
+      ['P1, P2 …', 'Process 1, process 2 …', 'The programs waiting for their turn on the CPU.', 'given'],
+      ['AT', 'Arrival Time', 'The moment the process shows up. It cannot run before this time.', 'given'],
+      ['BT', 'Burst Time', 'How long the process needs the CPU in total.', 'given'],
+      ['Priority', 'Importance', 'Used by priority scheduling. In your module a smaller number means more important.', 'given'],
+      ['q', 'Time quantum', 'Round Robin only: the longest a process may run in one turn.', 'given'],
+      ['t', 'The clock', '"t = 5" means "5 ms after the start". You move it forward as you draw the chart.', 'work'],
+      ['ms', 'Milliseconds', 'The unit of time. Just write it after your answers.', ''],
+      ['Gantt chart', 'The timeline you draw', 'One box for each turn on the CPU, with the start and end times written under it.', 'work'],
+      ['CT', 'Completion Time', 'When the process finishes. You do not calculate it: read it from the end of that process\'s last box on the Gantt chart.', 'work'],
+      ['TAT', 'Turnaround Time = CT − AT', 'Total time from arriving to finishing.', 'work'],
+      ['WT', 'Waiting Time = TAT − BT', 'The part of that time it spent waiting instead of running.', 'work'],
+      ['Average', 'Add up, then divide', 'Add up a whole column, then divide by the number of processes.', 'work']
+    ],
+    mem: [
+      ['K', 'Kilobytes', 'The unit of memory size. 8K is a slot of 8 kilobytes.', ''],
+      ['Partition', 'A memory slot', 'In fixed partitions, the slot sizes are given in order from top to bottom.', 'given'],
+      ['Job', 'A program needing memory', 'Its size is given. Jobs are placed in queue order (first come, first served).', 'given'],
+      ['First / best / worst fit', 'The rule for choosing a slot', 'First fit: the first free slot big enough. Best fit: the smallest free slot big enough. Worst fit: the biggest free slot.', 'given'],
+      ['IF', 'Internal fragmentation', 'Wasted space inside a used slot = slot size − job size. Add these up for every used slot.', 'work'],
+      ['EF', 'External fragmentation', 'Empty slots that the waiting job does not fit into. Add up their sizes. It is 0 if no job is waiting.', 'work'],
+      ['Utilisation', 'How much memory is used', '(total size of jobs placed ÷ total user memory) × 100.', 'work']
+    ],
+    paging: [
+      ['LA', 'Logical address', 'The address the program asks for.', 'given'],
+      ['Page size', 'Size of one page', 'Pages and frames are always the same size.', 'given'],
+      ['Page table', 'Where each page lives', 'A list such as "page 0 → frame 5, page 1 → frame 6".', 'given'],
+      ['p', 'Page number', 'LA ÷ page size, keeping only the whole number. Example: 13 ÷ 4 = 3.25, so p = 3.', 'work'],
+      ['d', 'Offset', 'The remainder of that same division. Example: 13 = 4 × 3 + 1, so d = 1.', 'work'],
+      ['mod', 'Remainder', '"13 mod 4" means the remainder after dividing 13 by 4, which is 1.', ''],
+      ['f', 'Frame number', 'Look up page p in the page table.', 'work'],
+      ['PA', 'Physical address = f × page size + d', 'The real location in memory. This is the answer.', 'work'],
+      ['Base, limit', 'Segment table values', 'Segmentation only. Base is where the segment starts; limit is its length. PA = base + offset if offset < limit, otherwise it is a trap (error).', 'given']
+    ],
+    page: [
+      ['Reference string', 'The pages asked for, in order', 'For example 7, 0, 1, 2 … Go through it left to right.', 'given'],
+      ['Frames', 'Slots that hold pages', 'How many pages fit in memory at once (usually 3). They start empty.', 'given'],
+      ['Hit', 'Already there', 'The page is already in a frame. Nothing changes.', 'work'],
+      ['F', 'Page fault', 'The page is not in any frame, so it must be loaded. Count these: that is the answer.', 'work'],
+      ['Victim', 'The page thrown out', 'When every frame is full, the algorithm\'s rule picks which page to remove.', 'work'],
+      ['FIFO / LRU / Optimal', 'The rule for the victim', 'FIFO: the page loaded longest ago. LRU: the page not used for the longest time. Optimal: the page not needed for the longest time in the future.', 'given']
+    ],
+    disk: [
+      ['Track', 'A numbered ring on the disk', 'For example tracks 0 to 199.', 'given'],
+      ['Head', 'The reader', 'Its starting track is given, for example 53.', 'given'],
+      ['Request queue', 'Tracks to visit', 'Listed in the order they arrived.', 'given'],
+      ['Direction', 'Which way to move first', 'Used by SCAN, C-SCAN, LOOK and C-LOOK.', 'given'],
+      ['|a − b|', 'Distance between two tracks', 'Bigger number minus smaller number. |98 − 53| = 45.', 'work'],
+      ['THM', 'Total head movement', 'Add up every distance. That is the answer.', 'work']
+    ]
+  };
+  const symbolsHTML = (kind, open) => `<details class="expl symbols" ${open === false ? '' : 'open'}><summary>What do the letters mean?</summary>
+    <div class="sym-list">${SYMBOLS[kind].map(([k, name, d, src]) => `<div class="sym-row"><span class="sym-k">${k}</span><span class="sym-d"><b>${name}</b><span>${d}</span></span>${src ? `<span class="sym-src ${src}">${src === 'given' ? 'Given in the problem' : 'You work it out'}</span>` : '<span></span>'}</div>`).join('')}</div></details>`;
+
+  /* ================= Guided CPU walkthrough ================= */
+  const RULES = {
+    fcfs: 'FCFS rule: whoever arrived first goes first (smallest AT).',
+    sjf: 'SJF rule: among those waiting, the shortest job goes first (smallest BT).',
+    prio: 'Priority rule: among those waiting, the smallest priority number goes first.',
+    srtf: 'SRTF rule: among those waiting, the one with the least time left goes first. A newcomer with less time left can interrupt.',
+    pprio: 'Preemptive priority rule: the smallest priority number goes first, and a newcomer with a smaller number can interrupt.',
+    rr: 'Round Robin rule: take whoever is at the front of the line. Each turn lasts at most one quantum.'
+  };
+  const KEYS = { fcfs: ['AT', 'at'], sjf: ['BT', 'bt'], prio: ['priority', 'pr'], srtf: ['time left', 'rem'], pprio: ['priority', 'pr'] };
+  const andList = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+
+  const buildWalk = (res) => {
+    const W = res.steps.map((s, si) => ({ phase: s.kind, si }));
+    res.rows.forEach((r, ri) => { if (ri === 0) ['ct', 'tat', 'wt'].forEach((ph) => W.push({ phase: ph, ri })); else W.push({ phase: 'row', ri }); });
+    W.push({ phase: 'avg' });
+    return W;
+  };
+  const walkGantt = (res, procs, w) => {
+    const end = res.steps[res.steps.length - 1].end;
+    const idx = {}; procs.forEach((p, i) => { idx[p.id] = i; });
+    const upto = w.si !== undefined ? w.si : res.steps.length - 1;
+    const rid = w.ri !== undefined ? res.rows[w.ri].id : null;
+    const mine = rid ? res.steps.map((s, i) => [s, i]).filter(([s]) => s.pick === rid) : [];
+    const lastMine = mine.length ? mine[mine.length - 1][1] : -1;
+    let boxes = ''; const tickSet = new Set([0]);
+    res.steps.forEach((s, i) => {
+      if (i > upto) return;
+      const cls = [s.kind === 'idle' ? 'idle' : '', i === w.si || i === lastMine ? 'cur' : '', rid && s.pick === rid ? 'mine' : '', rid && s.pick !== rid ? 'dim' : ''].join(' ');
+      boxes += `<div class="wbox ${cls}" style="left:${(s.start / end) * 100}%;width:${((s.end - s.start) / end) * 100}%;${s.kind === 'run' ? `background:${colorOf(idx[s.pick])}` : ''}">${s.kind === 'idle' ? 'idle' : esc(s.pick)}</div>`;
+      tickSet.add(s.start); tickSet.add(s.end);
+    });
+    const ctHl = (w.phase === 'ct' || w.phase === 'row') ? res.rows[w.ri].ct : null;
+    const ticks = Array.from(tickSet).sort((a, b) => a - b).map((t) => `<span style="left:${(t / end) * 100}%" class="${t === ctHl ? 'hl' : ''}">${t}</span>`).join('');
+    const s = w.si !== undefined ? res.steps[w.si] : null;
+    const clock = s ? `<div class="wclock" style="left:${(s.start / end) * 100}%"><span>t = ${s.start}</span></div>` : '';
+    return `<div class="wg-wrap"><div class="wg" style="min-width:${res.steps.length > 7 ? res.steps.length * 40 : 0}px"><div class="wtrack">${boxes}${clock}</div><div class="wticks">${ticks}</div></div></div>`;
+  };
+  const walkTable = (res, algo, w) => {
+    const usesPr = OS.CPU_ALGOS[algo].usesPr;
+    const order = ['ct', 'tat', 'wt'];
+    const filled = (ri, col) => {
+      if (w.phase === 'avg') return true;
+      if (w.ri === undefined) return false;
+      if (ri < w.ri) return true;
+      if (ri > w.ri) return false;
+      if (w.phase === 'row') return true;
+      return order.indexOf(col) <= order.indexOf(w.phase);
+    };
+    const cell = (ri, col, v) => {
+      const cur = ri === w.ri && (w.phase === col || w.phase === 'row');
+      const src = ri === w.ri && ((w.phase === 'tat' && col === 'ct') || (w.phase === 'wt' && col === 'tat'));
+      return `<td class="num ${cur ? 'hl' : ''} ${src ? 'src' : ''}">${filled(ri, col) ? v : '<span class="q">?</span>'}</td>`;
+    };
+    const s = w.si !== undefined ? res.steps[w.si] : null;
+    const rows = res.rows.map((r, ri) => {
+      const pick = s && s.pick === r.id;
+      const srcAT = ri === w.ri && w.phase === 'tat'; const srcBT = ri === w.ri && w.phase === 'wt';
+      return `<tr class="${pick ? 'pick' : ''} ${ri === w.ri ? 'cur' : ''}"><td><b>${esc(r.id)}</b></td><td class="num ${srcAT ? 'src' : ''}">${r.at}</td><td class="num ${srcBT ? 'src' : ''}">${r.bt}</td>${usesPr ? `<td class="num">${r.pr}</td>` : ''}${cell(ri, 'ct', r.ct)}${cell(ri, 'tat', r.tat)}${cell(ri, 'wt', r.wt)}</tr>`;
+    }).join('');
+    const foot = w.phase === 'avg' ? `<tfoot><tr><td>Average</td><td></td><td></td>${usesPr ? '<td></td>' : ''}<td></td><td class="num hl">${fmt(res.avgTAT)}</td><td class="num hl">${fmt(res.avgWT)}</td></tr></tfoot>` : '';
+    return `<div class="table-wrap"><table class="wtable"><thead><tr><th>Process</th><th class="num">AT</th><th class="num">BT</th>${usesPr ? '<th class="num">Priority</th>' : ''}<th class="num">CT</th><th class="num">TAT</th><th class="num">WT</th></tr></thead><tbody>${rows}</tbody>${foot}</table></div>`;
+  };
+  const walkNote = (res, algo, W, k) => {
+    const w = W[k]; const nRun = res.steps.length;
+    if (w.phase === 'idle') {
+      const s = res.steps[w.si];
+      return `<p class="wn-h">Step ${w.si + 1} of ${nRun}: the clock is at t = ${s.start}</p><p>Nobody has arrived yet: the next arrival is at t = ${s.end}. The CPU has nothing to do, so draw an empty <b>idle</b> box from ${s.start} to ${s.end}.</p>`;
+    }
+    if (w.phase === 'run') {
+      const s = res.steps[w.si]; const pick = s.ready.find((p) => p.id === s.pick);
+      let html = `<p class="wn-h">Step ${w.si + 1} of ${nRun}: the clock is at t = ${s.start}</p>`;
+      if (algo === 'rr') {
+        html += `<p><b>Look at the line.</b> Waiting in order, front to back: ${s.ready.map((p) => `<b>${esc(p.id)}</b> (needs ${p.rem} more)`).join(', ')}.${s.later.length ? ` Not here yet: ${s.later.map((p) => `${esc(p.id)} arrives at t = ${p.at}`).join(', ')}.` : ''}</p>`;
+        html += `<p><b>Apply the rule.</b> ${RULES.rr} The front of the line is <b>${esc(s.pick)}</b>.</p>`;
+      } else {
+        const [label, key] = KEYS[algo];
+        html += `<p><b>Ask: who is waiting right now?</b> A process is waiting if it has arrived (its AT is ${s.start} or less) and is not finished: ${s.ready.map((p) => `<b>${esc(p.id)}</b> (AT ${p.at})`).join(', ')}.${s.later.length ? ` Not here yet: ${s.later.map((p) => `${esc(p.id)} (arrives at t = ${p.at})`).join(', ')}.` : ''}</p>`;
+        html += s.ready.length === 1
+          ? `<p><b>Apply the rule.</b> Only ${esc(s.pick)} is waiting, so it gets the CPU.</p>`
+          : `<p><b>Apply the rule.</b> ${RULES[algo]} Compare their ${label}: ${s.ready.map((p) => `${esc(p.id)} = ${p[key]}`).join(', ')}. The winner is <b>${esc(s.pick)}</b>${s.ready.filter((p) => p[key] === pick[key]).length > 1 ? ' (a tie, so the one that arrived first wins)' : ''}.</p>`;
+      }
+      html += `<p class="wn-res"><b>So ${esc(s.pick)} runs from t = ${s.start} to t = ${s.end}.</b> `;
+      if (!OS.CPU_ALGOS[algo].pre) html += `Non-preemptive means once it starts, it runs until it is done: start + BT = ${s.start} + ${pick.bt} = ${s.end}.`;
+      else if (s.why === 'finish' && algo === 'rr') html += `It only needs ${s.remBefore} more ms, which fits inside one quantum (${s.q} ms), so it finishes at ${s.start} + ${s.remBefore} = ${s.end} and leaves the line.`;
+      else if (s.why === 'finish') html += `It needs ${s.remBefore} more ms and nobody interrupts it, so it finishes at ${s.start} + ${s.remBefore} = ${s.end}.`;
+      else if (s.why === 'quantum') html += `It may only run for one quantum (${s.q} ms), so it stops at t = ${s.end} with ${s.left} ms still needed and goes to the back of the line${s.newcomers && s.newcomers.length ? `, behind ${andList(s.newcomers)}, who arrived while it was running` : ''}.`;
+      else if (s.why === 'preempt') {
+        const by = res.rows.find((r) => r.id === s.by);
+        html += algo === 'srtf'
+          ? `At t = ${s.end}, ${esc(s.by)} arrives needing only ${by.bt} ms, which is less than the ${s.left} ms ${esc(s.pick)} still has left. So ${esc(s.pick)} is interrupted (preempted) and waits with ${s.left} ms left.`
+          : `At t = ${s.end}, ${esc(s.by)} arrives with priority ${by.pr}, a smaller number than ${esc(s.pick)}'s ${pick.pr}. So ${esc(s.pick)} is interrupted (preempted) and waits with ${s.left} ms left.`;
+      }
+      html += ` Move the clock to ${s.end}.</p>`;
+      if (w.si === nRun - 1) html += '<p class="muted">Every process is finished, so the Gantt chart is complete.</p>';
+      return html;
+    }
+    const r = w.ri !== undefined ? res.rows[w.ri] : null;
+    const boxes = r ? res.steps.filter((s) => s.pick === r.id).length : 0;
+    const id = r ? esc(r.id) : '';
+    if (w.phase === 'ct') {
+      return `<p class="wn-h">The chart is done. Now fill in the table, starting with ${id}.</p><p><b>CT (Completion Time)</b> is the moment ${id} finishes. You don't calculate it: you read it off the chart. Find ${id}'s ${boxes > 1 ? `<b>last</b> box (it has ${boxes} boxes because it was interrupted)` : 'box'}, highlighted above. It ends at <b>${r.ct}</b>.</p><p class="wn-res"><b>CT = ${r.ct}</b></p>`;
+    }
+    if (w.phase === 'tat') {
+      return `<p class="wn-h">Still ${id}: turnaround time</p><p><b>TAT (Turnaround Time)</b> is how long ${id} was in the system, from arriving to finishing. It arrived at AT = ${r.at} and finished at CT = ${r.ct}.</p><p class="wn-res"><b>TAT = CT − AT = ${r.ct} − ${r.at} = ${r.tat}</b></p>`;
+    }
+    if (w.phase === 'wt') {
+      return `<p class="wn-h">Still ${id}: waiting time</p><p><b>WT (Waiting Time)</b> is the part of those ${r.tat} ms that ${id} spent waiting instead of running. It ran for its whole burst, BT = ${r.bt} ms, so the rest was waiting.</p><p class="wn-res"><b>WT = TAT − BT = ${r.tat} − ${r.bt} = ${r.wt}</b></p>${boxes === 1 ? `<p class="muted">Check: it started at t = ${r.start} and arrived at t = ${r.at}, so it waited ${r.start} − ${r.at} = ${r.wt}. Same answer.</p>` : ''}`;
+    }
+    if (w.phase === 'row') {
+      return `<p class="wn-h">Same three moves for ${id}</p><ul class="wn-list"><li><b>CT</b>: ${id}'s ${boxes > 1 ? 'last ' : ''}box ends at <b>${r.ct}</b>.</li><li><b>TAT</b> = CT − AT = ${r.ct} − ${r.at} = <b>${r.tat}</b></li><li><b>WT</b> = TAT − BT = ${r.tat} − ${r.bt} = <b>${r.wt}</b></li></ul>`;
+    }
+    return `<p class="wn-h">Last step: the averages</p><p>Add up each column, then divide by the number of processes (${res.n}).</p><ul class="wn-list"><li><b>Average WT</b> = (${res.rows.map((x) => x.wt).join(' + ')}) ÷ ${res.n} = ${res.totWT} ÷ ${res.n} = <b>${fmt(res.avgWT)} ms</b></li><li><b>Average TAT</b> = (${res.rows.map((x) => x.tat).join(' + ')}) ÷ ${res.n} = ${res.totTAT} ÷ ${res.n} = <b>${fmt(res.avgTAT)} ms</b></li></ul><p class="muted">These two averages are usually the final answer the exam asks for.</p>`;
+  };
+  const cpuWalkHTML = (res, procs, algo) => {
+    const W = buildWalk(res);
+    const id = reg({
+      n: W.length, speed: 4200, start: 0, idle: '',
+      render: (k) => walkGantt(res, procs, W[k]) + walkTable(res, algo, W[k]),
+      note: (k) => walkNote(res, algo, W, k)
+    });
+    return `<div class="walk" data-player="${id}"><div class="walk-intro"><b>Walk me through it.</b> Press the next arrow to build the answer one small step at a time. Each step says where every number comes from.</div>${playerBar()}<div class="pl-view"></div><div class="step-note wnote"></div><div class="walk-nav"><button class="btn" data-act="prev">Back</button><button class="btn primary" data-act="next">Next step</button></div></div>`;
+  };
+
   const cpuResultHTML = (res, procs, algo, opts) => {
     opts = opts || {};
     const usesPr = OS.CPU_ALGOS[algo].usesPr; const pre = OS.CPU_ALGOS[algo].pre;
@@ -381,8 +561,9 @@
       let html = '';
       if (type === 'cpu') {
         const procs = MOD_PROCS(b); const res = OS.cpu(procs, a, 3);
-        html = cpuResultHTML(res, procs, a, { openLog: true }) + `<p><a class="btn" href="#/solve/cpu?algo=${a}&set=${b}">Open in the solver</a></p>`;
-      } else if (type === 'fixed') html = fixedHTML(OS.fixed([8, 6, 4, 4], [4, 6, 6, 2], a), 10);
+        html = cpuWalkHTML(res, procs, a) + `<details class="expl"><summary>See the whole answer at once</summary>${cpuResultHTML(res, procs, a, { openLog: true })}</details><p><a class="btn" href="#/solve/cpu?algo=${a}&set=${b}">Open in the solver</a></p>`;
+      } else if (type === 'symbols') html = symbolsHTML(a, true) + '<p class="small"><a href="#/how">See every problem type explained on the How to solve page</a></p>';
+      else if (type === 'fixed') html = fixedHTML(OS.fixed([8, 6, 4, 4], [4, 6, 6, 2], a), 10);
       else if (type === 'mvt') html = mvtHTML(OS.mvt(256, 40, MVT_JOBS, 'first', a === 'compact'), 256);
       else if (type === 'paging') {
         const r = OS.paging(4, [5, 6, 1, 2], 5, 32);
@@ -458,6 +639,7 @@
         ${MODS.map((m) => { const s = stateOf(m.id); const pct = modStats(m.id); return `<a class="prow" href="#/m/${m.id}" style="--mc:${modColor(m.id)}"><span class="pid">M${m.id}</span><span class="pname"><b>${esc(m.title)}</b><span>${esc(m.blurb)}</span></span><span class="state ${s[0]}" title="${s[2]}">${s[1]}</span><span class="pq">${pct === null ? '—' : pct + '%'}</span></a>`; }).join('')}
       </div>
       <h2>Problem solvers</h2>
+      <a class="card how-link" href="#/how"><b>New to solving these?</b><span>Start here: what AT, BT, CT and the other letters mean, and a simple recipe for each problem type.</span></a>
       ${solverCards()}
       <p class="small muted" style="margin-top:26px">Progress is saved in this browser only.</p>`;
     FX.countUp(main);
@@ -476,13 +658,38 @@
     main.innerHTML = `<h1>Learn</h1><p class="lead">Go in order. Each lesson takes 40 to 100 minutes.</p>${schedHTML()}
       <div class="ptable">${MODS.map((m) => { const s = stateOf(m.id); return `<a class="prow" href="#/m/${m.id}" style="--mc:${modColor(m.id)}"><span class="pid">M${m.id}</span><span class="pname"><b>${esc(m.title)}</b><span>About ${m.mins} minutes</span></span><span class="state ${s[0]}">${s[1]}</span><span class="pq"></span></a>`; }).join('')}</div>`;
   };
-  const pageSolveList = () => { main.innerHTML = `<h1>Problem solvers</h1><p class="lead">Type in any problem, or press Practice for a random one, and see every step.</p>${solverCards()}`; };
+  const pageSolveList = () => { main.innerHTML = `<h1>Problem solvers</h1><p class="lead">Type in any problem, or press Practice for a random one, and see every step.</p><a class="card how-link" href="#/how"><b>New to solving these?</b><span>Start here: what every letter means and a simple recipe for each problem type.</span></a>${solverCards()}`; };
   const pagePractice = () => {
     main.innerHTML = `<h1>Practice</h1><p class="lead">Pick how you want to test yourself.</p><div class="solver-list">
       <a class="solver-link" href="#/flash" style="--mc:var(--m1)"><span class="ico">${ICONS.page}</span><span><b>Flashcards</b><span>${window.FLASHCARDS.length} cards. Swipe right if you knew it, left if not.</span></span></a>
       <a class="solver-link" href="#/quiz" style="--mc:var(--m3)"><span class="ico">${ICONS.mem}</span><span><b>Quiz</b><span>Pick modules and get instant feedback.</span></span></a>
       <a class="solver-link" href="#/mock" style="--mc:var(--m2)"><span class="ico">${ICONS.cpu}</span><span><b>Mock exam</b><span>50 items, timed, scored by module.</span></span></a>
       <a class="solver-link" href="#/mistakes" style="--mc:var(--m4)"><span class="ico">${ICONS.paging}</span><span><b>My mistakes</b><span>${S.mistakes.length} question(s) to redo.</span></span></a></div>`;
+  };
+
+
+  /* ---------------- How to solve: start here ---------------- */
+  const HOW = [
+    { k: 'cpu', m: 2, t: 'CPU scheduling', given: 'a table of processes with AT and BT (sometimes priority or a quantum)', find: 'the Gantt chart, then CT, TAT and WT for each process, then the averages',
+      steps: ['Copy the table and add three empty columns: CT, TAT, WT.', 'Start the clock at t = 0.', 'Ask: who has arrived (AT is t or less) and is not finished yet?', 'Use the algorithm\'s rule to pick one. Draw its box on the Gantt chart and write the start and end times under it.', 'Move the clock to the end of that box and repeat until every process is done.', 'For each process: CT = where its last box ends. TAT = CT − AT. WT = TAT − BT.', 'Add up the TAT and WT columns and divide by the number of processes.'] },
+    { k: 'mem', m: 3, t: 'Memory partitions', given: 'the partition (slot) sizes and the job sizes, in order', find: 'which job goes where, internal and external fragmentation, and utilisation',
+      steps: ['List the slots from top to bottom and the jobs in queue order.', 'Take the first job. Use the rule (first, best or worst fit) to choose a free slot that is big enough.', 'If no free slot fits, that job waits, and so does every job behind it.', 'IF: for each used slot, slot size − job size. Add them up.', 'EF: if a job is waiting, add up the sizes of the empty slots. Otherwise EF = 0.', 'Utilisation = (sizes of placed jobs added up ÷ total slot memory) × 100.'] },
+    { k: 'paging', m: 3, t: 'Paging address translation', given: 'a logical address (LA), the page size and the page table', find: 'the physical address (PA)',
+      steps: ['p = LA ÷ page size. Keep only the whole number.', 'd = the remainder of that division.', 'Find page p in the page table. The number beside it is the frame f.', 'PA = f × page size + d.'] },
+    { k: 'page', m: 4, t: 'Page replacement', given: 'a reference string and the number of frames', find: 'the number of page faults',
+      steps: ['Write the reference string across the top. Draw one empty row per frame under it.', 'Go left to right. If the page is already in a frame, it is a hit: copy the column as it is.', 'If not, it is a fault (write F). Put it in an empty frame if there is one.', 'If every frame is full, the rule picks the victim to remove. FIFO: loaded longest ago. LRU: unused longest. Optimal: needed furthest in the future.', 'Count the Fs.'] },
+    { k: 'disk', m: 5, t: 'Disk scheduling', given: 'the head\'s starting track, the request queue and the number of tracks (and sometimes a direction)', find: 'the total head movement (THM)',
+      steps: ['Work out the order the head visits the tracks, using the algorithm\'s rule.', 'For each move, subtract: bigger track − smaller track.', 'Add up all the moves. That is the THM.'] }
+  ];
+  const pageHow = () => {
+    main.innerHTML = `<div class="eyebrow">Start here</div><h1>How to solve the problems</h1>
+      <p class="lead">Every problem in this course works the same way: copy what the problem gives you, follow the rule one small step at a time, then do some simple arithmetic. Nothing is guessed.</p>
+      <div class="callout tip"><span class="ct">The best way to learn this</span><p>Open a solver and press the next arrow in the walkthrough. Read each step, then try the next one yourself on paper before you press again.</p></div>
+      ${HOW.map((h) => `<section class="how-sec" style="--mc:${modColor(h.m)}"><h2><span class="sn">M${h.m}</span><span>${h.t}</span></h2>
+        <div class="gf"><div><span class="tag">You are given</span><p>${h.given}</p></div><div><span class="tag">You must find</span><p>${h.find}</p></div></div>
+        ${symbolsHTML(h.k, h.k === 'cpu')}
+        <h3>The recipe</h3><ol class="steps">${h.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
+        <p><a class="btn primary" href="#/solve/${h.k}">${h.k === 'cpu' ? 'Open the step-by-step walkthrough' : 'Try it in the solver'}</a></p></section>`).join('')}`;
   };
 
   /* ---------------- lesson ---------------- */
@@ -557,7 +764,7 @@
     let q = 3; let practice = false;
     main.innerHTML = `
       <div class="eyebrow">Module 2 solver</div><h1>CPU scheduling</h1>
-      <p class="lead">Pick an algorithm and edit the processes. The Gantt chart and times update as you type.</p>
+      <p class="lead">Pick an algorithm and edit the processes. The walkthrough below rebuilds as you type.</p>${symbolsHTML('cpu', false)}
       <div class="card">
         <label class="f">Algorithm</label>${seg('algo', Object.entries(OS.CPU_ALGOS).map(([k, v]) => [k, v.name]), algo)}
         <p class="small muted" id="algoDesc"></p>
@@ -589,7 +796,7 @@
       const out = $('#out');
       if (!valid.length) { out.innerHTML = '<p>Add at least one process with a burst time above 0.</p>'; return; }
       const res = OS.cpu(valid, algo, q);
-      out.innerHTML = `<div class="out-head"><h3>${OS.CPU_ALGOS[algo].full}${algo === 'rr' ? `, quantum ${q}` : ''}</h3><button class="btn ghost" id="replay">Replay animation</button></div>` + cpuResultHTML(res, valid, algo);
+      out.innerHTML = `<div class="out-head"><h3>${OS.CPU_ALGOS[algo].full}${algo === 'rr' ? `, quantum ${q}` : ''}</h3></div>` + cpuWalkHTML(res, valid, algo) + `<details class="expl"><summary>See the whole answer at once</summary><div class="btn-row" style="margin-top:0"><button class="btn ghost" id="replay">Replay animation</button></div>${cpuResultHTML(res, valid, algo)}</details>`;
       out.classList.toggle('hidden', practice);
       finishRender(out, anim);
       $('#replay').onclick = () => solve();
@@ -615,7 +822,7 @@
     let mode = 'fixed'; let strat = 'first'; let practice = false;
     main.innerHTML = `
       <div class="eyebrow">Module 3 solver</div><h1>Memory partitions</h1>
-      <p class="lead">Fixed partitions (MFT) or variable partitions (MVT). Jobs are taken in strict first-come order, as in the module.</p>
+      <p class="lead">Fixed partitions (MFT) or variable partitions (MVT). Jobs are taken in strict first-come order, as in the module.</p>${symbolsHTML('mem', false)}
       <div class="card">
         ${seg('mode', [['fixed', 'Fixed partitions (MFT)'], ['mvt', 'Variable partitions (MVT)']], mode)}
         <label class="f">Placement</label>${seg('strat', [['first', 'First-fit'], ['best', 'Best-fit'], ['worst', 'Worst-fit']], strat)}
@@ -687,7 +894,7 @@
     let mode = 'paging'; let practice = false;
     main.innerHTML = `
       <div class="eyebrow">Module 3 solver</div><h1>Paging and segmentation</h1>
-      <p class="lead">Translate logical addresses to physical ones, count pages, and check segment limits.</p>
+      <p class="lead">Translate logical addresses to physical ones, count pages, and check segment limits.</p>${symbolsHTML('paging', false)}
       <div class="card">
         ${seg('pm', [['paging', 'Paging address'], ['pages', 'Pages needed'], ['seg', 'Segmentation']], mode)}
         <div id="in-paging"><div class="form-row">
@@ -765,7 +972,7 @@
     let algo = 'fifo'; let practice = false;
     main.innerHTML = `
       <div class="eyebrow">Module 4 solver</div><h1>Page replacement</h1>
-      <p class="lead">Enter a reference string and the number of frames, then play it one reference at a time.</p>
+      <p class="lead">Enter a reference string and the number of frames, then play it one reference at a time.</p>${symbolsHTML('page', false)}
       <div class="card">
         ${seg('pa', [['fifo', 'FIFO'], ['opt', 'Optimal'], ['lru', 'LRU'], ['all', 'Compare all three']], algo)}
         <div class="form-row">
@@ -814,7 +1021,7 @@
     let algo = 'fcfs'; let dir = 'up'; let practice = false;
     main.innerHTML = `
       <div class="eyebrow">Module 5 solver</div><h1>Disk scheduling</h1>
-      <p class="lead">Enter the head position and the request queue, then watch the head move.</p>
+      <p class="lead">Enter the head position and the request queue, then watch the head move.</p>${symbolsHTML('disk', false)}
       <div class="card">
         ${seg('da', Object.entries(OS.DISK_ALGOS).concat([['all', 'Compare all']]), algo)}
         <label class="f">Starting direction (used by SCAN, C-SCAN, LOOK and C-LOOK)</label>${seg('dd', [['up', 'Toward higher tracks'], ['down', 'Toward track 0']], dir)}
@@ -1154,6 +1361,7 @@
     rpOn = parts[0] === 'm';
     if (parts[0] === 'm') pageModule(+parts[1]);
     else if (parts[0] === 'learn') pageLearn();
+    else if (parts[0] === 'how') pageHow();
     else if (parts[0] === 'solve' && parts[1] === 'cpu') pageCPU(params);
     else if (parts[0] === 'solve' && parts[1] === 'mem') pageMem();
     else if (parts[0] === 'solve' && parts[1] === 'paging') pagePaging();
@@ -1167,7 +1375,7 @@
     else if (parts[0] === 'mistakes') pageMistakes();
     else { navKey = 'home'; pageHome(); }
     $$('.sidebar a').forEach((a) => a.classList.toggle('active', a.dataset.nav === navKey));
-    const tab = navKey === 'home' ? 'home' : parts[0] === 'm' || parts[0] === 'learn' ? 'learn' : parts[0] === 'solve' ? 'solve' : 'practice';
+    const tab = navKey === 'home' ? 'home' : parts[0] === 'm' || parts[0] === 'learn' ? 'learn' : parts[0] === 'solve' || parts[0] === 'how' ? 'solve' : 'practice';
     $$('.tabbar a').forEach((a) => a.classList.toggle('active', a.dataset.tab === tab));
     const sol = SOLVERS.find((s) => s[0] === parts[1]);
     document.title = (parts[0] === 'm' && MODS[+parts[1] - 1] ? `M${parts[1]} ${MODS[+parts[1] - 1].short}` : sol ? sol[1] : { home: 'Home', learn: 'Learn' }[tab] || (parts[0] ? parts[0][0].toUpperCase() + parts[0].slice(1) : 'Home')) + ' | OS Reviewer';

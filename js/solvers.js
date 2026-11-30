@@ -44,6 +44,9 @@
     const ready = () => P.filter((p) => p.at <= t && p.rem > 0);
     const nextArrival = () => Math.min(...P.filter((p) => p.rem > 0).map((p) => p.at));
     const names = (arr) => arr.map((p) => p.id).join(', ');
+    const steps = []; // one entry per decision, used by the guided walkthrough
+    const snap = (arr) => arr.map((p) => ({ id: p.id, at: p.at, bt: p.bt, pr: p.pr, rem: p.rem }));
+    const waitingLater = () => P.filter((p) => p.at > t && p.rem > 0).map((p) => ({ id: p.id, at: p.at }));
 
     if (algo === 'fcfs' || algo === 'sjf' || algo === 'prio') {
       while (done < n) {
@@ -51,6 +54,7 @@
         if (!r.length) {
           const nt = nextArrival();
           log.push(`t=${t}: no process has arrived yet, so the CPU sits idle until t=${nt}.`);
+          steps.push({ kind: 'idle', start: t, end: nt });
           push(null, t, nt); t = nt; continue;
         }
         r.sort(cmp[algo]);
@@ -61,6 +65,7 @@
         else if (algo === 'sjf') why = `${p.id} has the shortest burst (${p.bt}) among ${names(r)}` + (r[1] && r[1].bt === p.bt ? ' (tie, so the one that arrived first wins)' : '');
         else why = `${p.id} has the highest priority (lowest number, ${p.pr}) among ${names(r)}` + (r[1] && r[1].pr === p.pr ? ' (tie, so the one that arrived first wins)' : '');
         log.push(`t=${t}: ${why}. It runs to completion from ${t} to ${t + p.bt} (non-preemptive: nobody can interrupt it).`);
+        steps.push({ kind: 'run', start: t, end: t + p.bt, pick: p.id, ready: snap(r), later: waitingLater(), why: 'finish', remBefore: p.rem });
         p.first = t; push(p.id, t, t + p.bt); t += p.bt; p.rem = 0; p.ct = t; done++;
       }
     } else if (algo === 'rr') {
@@ -75,23 +80,31 @@
         if (!queue.length) {
           const nt = Math.min(...P.filter((p) => !admitted.has(p.idx)).map((p) => p.at));
           log.push(`t=${t}: the ready queue is empty, CPU idle until t=${nt}.`);
+          steps.push({ kind: 'idle', start: t, end: nt });
           push(null, t, nt); t = nt; admit(); continue;
         }
+        const line = snap(queue); const later = waitingLater();
         const p = queue.shift();
         const run = Math.min(q, p.rem);
+        const st = { kind: 'run', start: t, end: t + run, pick: p.id, ready: line, later, remBefore: p.rem, q };
+        steps.push(st);
         if (p.first === null) p.first = t;
         push(p.id, t, t + run);
         const start = t;
         t += run; p.rem -= run;
         admit();
         let msg = `t=${start}–${t}: ${p.id} runs for ${run}`;
+        st.newcomers = P.filter((x) => x.at > st.start && x.at <= t).map((x) => x.id);
         if (p.rem > 0) {
+          st.why = 'quantum'; st.left = p.rem;
           queue.push(p);
           msg += ` (a full quantum). It still needs ${p.rem}, so it goes to the BACK of the queue.`;
         } else {
+          st.why = 'finish';
           p.ct = t; done++;
           msg += run < q ? ` and finishes early (it only needed ${run}).` : ' and finishes.';
         }
+        st.queueAfter = queue.map((x) => x.id);
         msg += queue.length ? ` Queue now: ${names(queue)}.` : '';
         log.push(msg);
       }
@@ -104,6 +117,7 @@
         if (!r.length) {
           const nt = nextArrival();
           log.push(`t=${t}: no process is ready, CPU idle until t=${nt}.`);
+          steps.push({ kind: 'idle', start: t, end: nt });
           push(null, t, nt); t = nt; cur = null; continue;
         }
         r.sort(cmp[algo]);
@@ -118,10 +132,15 @@
             log.push(`t=${t}: ready = ${names(r)}. ${best.id} has the ${algo === 'srtf' ? 'shortest remaining time' : 'highest priority'} (${label}), so it gets the CPU.`);
           }
         }
+        const lastStep = steps[steps.length - 1];
+        if (best !== cur || !lastStep || lastStep.kind !== 'run' || lastStep.pick !== best.id) {
+          if (cur && cur.rem > 0 && lastStep && lastStep.kind === 'run' && lastStep.pick === cur.id) { lastStep.why = 'preempt'; lastStep.by = best.id; lastStep.left = cur.rem; }
+          steps.push({ kind: 'run', start: t, end: t + 1, pick: best.id, ready: snap(r), later: waitingLater(), remBefore: best.rem, why: null });
+        } else lastStep.end = t + 1;
         cur = best;
         if (cur.first === null) cur.first = t;
         push(cur.id, t, t + 1); t += 1; cur.rem -= 1;
-        if (cur.rem === 0) { cur.ct = t; done++; log.push(`t=${t}: ${cur.id} finishes.`); }
+        if (cur.rem === 0) { steps[steps.length - 1].why = 'finish'; cur.ct = t; done++; log.push(`t=${t}: ${cur.id} finishes.`); }
       }
     }
 
@@ -140,7 +159,7 @@
     });
     const totWT = sum(rows.map((r) => r.wt));
     const totTAT = sum(rows.map((r) => r.tat));
-    return { segs, rows, log, totWT, totTAT, avgWT: round2(totWT / n), avgTAT: round2(totTAT / n), n };
+    return { segs, steps, rows, log, totWT, totTAT, avgWT: round2(totWT / n), avgTAT: round2(totTAT / n), n };
   };
 
   /* ------------------------------------------------------------------
